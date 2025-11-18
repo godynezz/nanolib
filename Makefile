@@ -1,18 +1,33 @@
 CC = clang
-CFLAGS = -std=c99 -pedantic -Wall -Werror -Wextra -g -Iinclude
+CFLAGS = -std=c99 -pedantic -Wall -Werror -Wextra -Iinclude
 
-TARGET = out/main
+LIBNAME = nano.a
+SRCS = src/bytes.c src/dinamicArray.c src/hashMap.c src/ioHelpers.c src/linkedList.c src/log.c src/strings.c
+OBJS = $(SRCS:src/%.c=out/%.o)
 
-SRCS = src/main.c
+TESTEXEC = out/main
 
-all: $(TARGET)
+all: $(LIBNAME)
 
-run: $(TARGET)
-	./$(TARGET)
+$(LIBNAME): $(OBJS) 
+	ar rcs $@ $^
+	@echo "Built static library: $(LIBNAME)"
 
-$(TARGET): $(SRCS) include/lib.h
-	mkdir -p out
-	$(CC) $(CFLAGS) -o $(TARGET) $(SRCS)
+out/%.o: src/%.c include/nano.h
+	@mkdir -p out
+	$(CC) $(CFLAGS) -c -o $@ $<
+
+test: $(TESTEXEC)
+	./$(TESTEXEC)
+
+$(TESTEXEC): src/test.c $(LIBNAME)
+	@mkdir -p out
+	$(CC) $(CFLAGS) -o $@ src/test.c -L. -lnano
 
 clean:
-	rm -rf out
+	rm -rf out $(LIBNAME)
+
+format:
+	clang-format -i $(SRCS) include/nano.h src/test.c
+
+.PHONY: all test clean format
