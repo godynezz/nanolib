@@ -1,7 +1,9 @@
 CC = clang
 CFLAGS = -std=c99 -pedantic -Wall -Werror -Wextra -Iinclude
+CDEBUG_COMPILE_FLAGS = -DNANO_DEBUG
 
-LIBNAME = nano.a
+
+LIBNAME = libnano.a
 SRCS = src/bytes.c src/dinamicArray.c src/hashMap.c src/ioHelpers.c src/linkedList.c src/log.c src/strings.c
 OBJS = $(SRCS:src/%.c=out/%.o)
 
@@ -22,12 +24,13 @@ test: $(TESTEXEC)
 
 $(TESTEXEC): src/test.c $(LIBNAME)
 	@mkdir -p out
-	$(CC) $(CFLAGS) -o $@ src/test.c -L. -lnano
+	$(CC) $(CFLAGS) $(CDEBUG_COMPILE_FLAGS) -o $@ src/test.c -L. -lnano
 
 clean:
 	rm -rf out $(LIBNAME)
 
 format:
 	clang-format -i $(SRCS) include/nano.h src/test.c
+
 
 .PHONY: all test clean format

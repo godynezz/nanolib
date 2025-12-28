@@ -1,8 +1,7 @@
-#define NANO_DEBUG
 #include <nano.h>
 #include <string.h>
 
-NANODEF char *stringReplace(char *str, char *orig, char *replace) {
+NANODEF char *StringReplace(char *str, char *orig, char *replace) {
   int replace_size = strlen(replace);
   int orig_size = strlen(orig);
   int str_size = strlen(str);
@@ -22,19 +21,22 @@ NANODEF char *stringReplace(char *str, char *orig, char *replace) {
   return NULL;
 }
 
-NANODEF char *GstringReplace(char *str, char *orig, char *replace) {
+// it can get nasty if replace also contains original
+// since it just calls stringReplace in a loop
+//! FIX IT
+NANODEF char *StringReplaceGlobal(char *str, char *orig, char *replace) {
   if (!str || !orig || !replace)
     return NULL;
   if (!strlen(orig))
-    return dupstring(str);
+    return StringDup(str);
 
-  char *tmp = stringReplace(str, orig, replace);
+  char *tmp = StringReplace(str, orig, replace);
   if (!tmp)
-    return dupstring(str);
+    return StringDup(str);
 
   char *ret = tmp;
 
-  while ((tmp = stringReplace(ret, orig, replace))) {
+  while ((tmp = StringReplace(ret, orig, replace))) {
     free(ret);
     ret = tmp;
   }
@@ -42,23 +44,15 @@ NANODEF char *GstringReplace(char *str, char *orig, char *replace) {
   return ret;
 }
 
-NANODEF char *dupstring(char *str) {
-  char *str1 = malloc(strlen(str) + 1);
-  strcpy(str1, str);
-  return str1;
-}
-
-NANODEF void stringTrim(char *str) {
+NANODEF void StringTrim(char *str) {
   if (str == NULL)
     return;
 
-  // Trim leading whitespace
   char *tmp = str;
   while (*tmp == ' ' || *tmp == '\t') {
     tmp++;
   }
 
-  // Move trimmed string to the beginning
   if (tmp != str) {
     char *dst = str;
     while (*tmp != '\0') {
@@ -67,7 +61,6 @@ NANODEF void stringTrim(char *str) {
     *dst = '\0';
   }
 
-  // Trim trailing whitespace
   int len = strlen(str);
   if (len > 0) {
     char *end = str + len - 1;
@@ -78,9 +71,15 @@ NANODEF void stringTrim(char *str) {
   }
 }
 
-NANODEF char *stringJoin(char *str1, char *str2) {
+NANODEF char *StringJoin(char *str1, char *str2) {
   char *ret = malloc(strlen(str1) + strlen(str2) + 1);
   strcat(ret, str1);
   strcat(ret, str2);
   return ret;
+}
+
+NANODEF char *StringDup(char *str) {
+  char *str1 = malloc(strlen(str) + 1);
+  strcpy(str1, str);
+  return str1;
 }

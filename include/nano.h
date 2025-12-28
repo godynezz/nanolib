@@ -5,6 +5,7 @@
 //     includes    //
 /////////////////////
 #include <stdarg.h>
+#include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -37,7 +38,7 @@
 
 // macros
 #define UNUSED(x) (void)(x)
-#define BETWEEN(num, min, max) (num >= min && num <= max)
+#define IS_BETWEEN(num, min, max) (num >= min && num <= max)
 
 #define report(level, fmt, ...)                                                \
   nanolog(level, stdout, __FILE__, __LINE__, fmt, __VA_ARGS__)
@@ -53,14 +54,13 @@
   do {                                                                         \
   } while (0)
 #endif
-#define GROWTH_FACTOR 1.5
+
+#define NANO_DEFAULT_GROWTH_FACTOR 1.5
 
 // typedefs
 
-typedef int Boolean;
-
-typedef struct Bytes {
-  void *B;
+typedef struct Bytes_t {
+  void *bytes;
   long len;
 } Bytes;
 
@@ -77,35 +77,41 @@ typedef struct LinkedList_t {
 } LinkedList;
 
 typedef struct DinArray_t {
-  int itemSize;
-  Bytes buffer;
   int size;
+  int itemSize;
   int tailIndex;
-} DinArray;
+  Bytes buffer;
+} DynArray;
 
 typedef struct hashMapItem_t {
   unsigned long hash;
   void *data;
   char *key;
 } mapItem;
-typedef struct HashMap_t {
-  DinArray *bucketArray;
 
+typedef struct HashMap_t {
+  DynArray *bucketArray;
 } HashMap;
 
 // enums
 
-typedef enum { LOG, INFO, ERROR, WARNING, PANIC } NanoLogLevel;
-typedef enum NanoResult {
-  OK,
-  ERR,
+typedef enum {
+  NANOLOG_LOG,
+  NANOLOG_INFO,
+  NANOLOG_ERROR,
+  NANOLOG_WARNING,
+  NANOLOG_PANIC
+} NanoLogLevel;
+
+typedef enum NanoResult { //TODO more specific errors
+  NANO_OK,
+  NANO_ERROR,
+  NANO_OOB, // out of bound
   NANO_CHECK_ERRNO,
-  OOB, // out of bound
 } NanoResult;
-typedef enum BOOLEAN { FALSE = 0, TRUE = 1 } BOOLEAN;
 
 // globals
-extern unsigned char logflags;
+extern unsigned char NanologFlags;
 
 //////////////////////
 // function defines //
@@ -115,58 +121,59 @@ extern unsigned char logflags;
 NANODEF void nanolog(NanoLogLevel level, FILE *stream, const char *file,
                      int line, const char *fmt, ...);
 NANODEF void nanolog_setflags(unsigned char flags);
+
 // IO utilities
-NANODEF NanoResult readAll(char *path, Bytes *bp);
-NANODEF NanoResult writeBytes(char *path, Bytes *bp);
-NANODEF Boolean fileExists(char *path);
-NANODEF NanoResult file_delete(char *path);
-NANODEF NanoResult file_copy(char *path_source, char *path_dest);
-NANODEF int file_size(char *path);
-NANODEF NanoResult file_move(char *path_src, char *path_dest);
-NANODEF NanoResult file_append(char *path, Bytes *);
+NANODEF NanoResult FileCopy(char *pathSource, char *path_dest);
+NANODEF NanoResult FileMove(char *path_src, char *path_dest);
+NANODEF NanoResult FileDelete(char *path);
+NANODEF NanoResult FileAppend(char *path, Bytes *data);
+NANODEF NanoResult FileReadAll(char *path, Bytes *data);
+NANODEF NanoResult FileWriteBytes(char *path, Bytes *data);
+NANODEF bool FileExists(char *path);
+NANODEF int FileSize(char *path);
 
 // linked list
-NANODEF Node *newNode(void);
-NANODEF void *freeNode(Node *np);
+NANODEF Node *NodeNew(void);
+NANODEF void *NodeFree(Node *np);
 NANODEF LinkedList *LinkedInit(void);
-NANODEF Boolean LinkedEmpty(LinkedList *list);
 NANODEF NanoResult LinkedPush(LinkedList *list, void *data);
 NANODEF Node *LinkedPop(LinkedList *list);
 NANODEF Node *LinkedGet(LinkedList *list, int pos);
-NANODEF NanoResult LinkedClear(LinkedList *list, void (*dataFree)(void *));
+NANODEF void *LinkedRemove(LinkedList *list, int pos);
+NANODEF NanoResult LinkedFlush(LinkedList *list,
+                               void (*data_free_function)(void *));
+NANODEF bool LinkedIsEmpty(LinkedList *list);
 NANODEF int LinkedLen(LinkedList *list);
-NANODEF void *LinkedDelete(LinkedList *list, int pos);
 
 // dinamic array
-NANODEF DinArray *DinArrInit(int itemSize, int startSize);
-NANODEF NanoResult DinArrAdd(DinArray *arr, void *itemdata);
-NANODEF void *DinArrGet(DinArray *arr, int pos);
-NANODEF NanoResult DinArrDelete(DinArray *arr, int pos);
-NANODEF NanoResult DinArrPushMany(DinArray *arr, Bytes *itemdata, int count);
-NANODEF NanoResult DinArrSwap(DinArray *arr, int pos1, int pos2);
-NANODEF NanoResult DinArrayResize(DinArray *arr, int newSize);
-NANODEF NanoResult DinArrClean(DinArray *arr);
+NANODEF DynArray *DynArrInit(int itemSize, int startSize);
+NANODEF NanoResult DynArrAdd(DynArray *arr, void *itemdata);
+NANODEF void *DynArrGet(DynArray *arr, int pos);
+NANODEF NanoResult DynArrDelete(DynArray *arr, int pos);
+NANODEF NanoResult DynArrPushMany(DynArray *arr, Bytes *itemdata, int count);
+NANODEF NanoResult DynArrSwap(DynArray *arr, int pos1, int pos2);
+NANODEF NanoResult DynArrResize(DynArray *arr, int newSize);
+NANODEF NanoResult DynArrClean(DynArray *arr);
 
 // hashmap
 
-NANODEF unsigned long hash(const char *str);
-NANODEF void FreeItem(mapItem *item);
-NANODEF mapItem *NewItem(unsigned long hash, void *data, char *key);
+NANODEF mapItem *MapItemNew(unsigned long hash, void *data, char *key);
+NANODEF void MapItemFree(mapItem *item);
 NANODEF HashMap *MapInit(int bucket_size);
-NANODEF NanoResult MapInsert(HashMap *map, char *key, void *data);
 NANODEF mapItem *MapGet(HashMap *map, char *key);
+NANODEF NanoResult MapPut(HashMap *map, char *key, void *data);
 NANODEF void *MapDelete(HashMap *map, char *key);
 
 // string utilities
-NANODEF char *stringReplace(char *str, char *orig, char *replace);
-NANODEF char *GstringReplace(char *str, char *orig, char *replace);
-NANODEF void stringTrim(char *str);
-NANODEF char *stringJoin(char *str1, char *str2);
-NANODEF char *dupstring(char *str);
+NANODEF char *StringReplace(char *str, char *orig, char *replace);
+NANODEF char *stringReplaceGlobal(char *str, char *orig, char *replace);
+NANODEF void StringTrim(char *str);
+NANODEF char *StringJoin(char *str1, char *str2);
+NANODEF char *StringDup(char *str);
 
 // bytes
 NANODEF NanoResult BytesFreeContent(Bytes *bytes);
-NANODEF NanoResult bytesRealloc(Bytes *bytes, size_t new_size);
+NANODEF NanoResult BytesRealloc(Bytes *bytes, size_t new_size);
 NANODEF NanoResult BytesAlloc(Bytes *bytes, size_t size);
 
 #endif

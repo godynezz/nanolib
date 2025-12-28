@@ -1,64 +1,112 @@
-#define NANO_DEBUG
 #include <nano.h>
 
-NANODEF NanoResult readAll(char *path, Bytes *bytes) {
-  NanoResult result = OK;
+NANODEF NanoResult FileCopy(char *path_source, char *path_dest) {
+  Bytes source = {
+      .bytes = NULL,
+      .len = 0,
+  };
+
+  if (FileExists(path_source))
+    if (FileReadAll(path_source, &source) == NANO_ERROR)
+      return NANO_ERROR;
+  if (source.bytes == NULL)
+    return NANO_ERROR;
+  if (FileWriteBytes(path_dest, &source) == NANO_ERROR)
+    return NANO_ERROR;
+  BytesFreeContent(&source);
+  return NANO_OK;
+}
+
+NANODEF NanoResult FileMove(char *path_src, char *path_dest) {
+  if (rename(path_src, path_dest) != 0)
+    return NANO_ERROR;
+  return NANO_OK;
+}
+
+NANODEF NanoResult FileDelete(char *path) {
+  if (remove(path))
+    return NANO_ERROR;
+  return NANO_OK;
+}
+
+NANODEF NanoResult FileAppend(char *path, Bytes *bytes) {
+  NanoResult result = NANO_OK;
+  FILE *file;
+  int wb;
+
+  if (!(file = fopen(path, "ab"))) {
+    result = NANO_ERROR;
+    goto ret;
+  }
+  wb = fwrite(bytes->bytes, 1, bytes->len, file);
+  if ((wb != bytes->len)) {
+    result = NANO_ERROR;
+    goto ret;
+  }
+
+ret:
+  fclose(file);
+  return result;
+}
+
+NANODEF NanoResult FileReadAll(char *path, Bytes *bytes) {
+  NanoResult result = NANO_OK;
   FILE *file = NULL;
 
   int fsiz, rb;
   fsiz = rb = 0;
 
-  if (!fileExists(path))
-    return ERR;
-  fsiz = file_size(path);
+  if (!FileExists(path))
+    return NANO_ERROR;
+  fsiz = FileSize(path);
   if (fsiz <= 0) {
-    result = ERR;
+    result = NANO_ERROR;
     goto ret;
   }
 
-  bytes->B = malloc(fsiz);
+  bytes->bytes = malloc(fsiz);
   file = fopen(path, "rb");
-  if (!file || !bytes->B) {
-    result = ERR;
+  if (!file || !bytes->bytes) {
+    result = NANO_ERROR;
     goto ret;
   }
 
   bytes->len = fsiz;
 
-  rb = fread(bytes->B, 1, bytes->len, file);
+  rb = fread(bytes->bytes, 1, bytes->len, file);
 
   if (rb != bytes->len) {
-    result = ERR;
+    result = NANO_ERROR;
     goto ret;
   }
 
 ret:
   fclose(file);
-  if (result == ERR)
+  if (result == NANO_ERROR)
     BytesFreeContent(bytes);
   return result;
 }
 
-NANODEF NanoResult writeBytes(char *path, Bytes *bytes) {
-  NanoResult result = OK;
+NANODEF NanoResult FileWriteBytes(char *path, Bytes *bytes) {
+  NanoResult result = NANO_OK;
   FILE *file;
   int wb;
 
   file = fopen(path, "wb");
 
-  if (!file || !bytes->B) {
-    dbglog(ERROR, "writeBytes() -> %s",
+  if (!file || !bytes->bytes) {
+    dbglog(NANOLOG_ERROR, "writeBytes() -> %s",
            !bytes->B ? "nullbytes"
            : !file   ? "null file"
                      : "unknown"); // this is silly
-    result = ERR;
+    result = NANO_ERROR;
     goto ret;
   }
-  wb = fwrite(bytes->B, 1, bytes->len, file);
+  wb = fwrite(bytes->bytes, 1, bytes->len, file);
   if ((wb != bytes->len)) {
-    result = ERR;
-    dbglog(ERROR, "writeBytes() -> tried to write %d but wrote %d", bytes->len,
-           wb);
+    result = NANO_ERROR;
+    dbglog(NANOLOG_ERROR, "writeBytes() -> tried to write %d but wrote %d",
+           bytes->len, wb);
     goto ret;
   }
 
@@ -67,18 +115,18 @@ ret:
   return result;
 }
 
-NANODEF Boolean fileExists(char *path) {
+NANODEF bool FileExists(char *path) {
   FILE *fp;
-  Boolean res = FALSE;
+  bool res = false;
   if ((fp = fopen(path, "r")))
-    res = TRUE;
+    res = true;
   if (fp)
     fclose(fp);
   return res;
 }
 
-NANODEF int file_size(char *path) {
-  if (!fileExists(path))
+NANODEF int FileSize(char *path) {
+  if (!FileExists(path))
     return -1;
   FILE *file = fopen(path, "rb");
   if (!file)
@@ -87,52 +135,4 @@ NANODEF int file_size(char *path) {
   int size = ftell(file);
   fclose(file);
   return size;
-}
-
-NANODEF NanoResult file_delete(char *path) {
-  if (remove(path))
-    return ERR;
-  return OK;
-}
-
-NANODEF NanoResult file_copy(char *path_source, char *path_dest) {
-  Bytes source = {
-      .B = NULL,
-      .len = 0,
-  };
-  if (fileExists(path_source))
-    if (readAll(path_source, &source) == ERR)
-      return ERR;
-  if (source.B == NULL)
-    return ERR;
-  if (writeBytes(path_dest, &source) == ERR)
-    return ERR;
-  BytesFreeContent(&source);
-  return OK;
-}
-
-NANODEF NanoResult file_move(char *path_src, char *path_dest) {
-  if (rename(path_src, path_dest) != 0)
-    return ERR;
-  return OK;
-}
-
-NANODEF NanoResult file_append(char *path, Bytes *bytes) {
-  NanoResult result = OK;
-  FILE *file;
-  int wb;
-
-  if (!(file = fopen(path, "ab"))) {
-    result = ERR;
-    goto ret;
-  }
-  wb = fwrite(bytes->B, 1, bytes->len, file);
-  if ((wb != bytes->len)) {
-    result = ERR;
-    goto ret;
-  }
-
-ret:
-  fclose(file);
-  return result;
 }

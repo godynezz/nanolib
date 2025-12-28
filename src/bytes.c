@@ -1,41 +1,40 @@
-#define NANO_DEBUG
 #include <nano.h>
 
 NANODEF NanoResult BytesFreeContent(Bytes *bytes) {
   if (!bytes)
-    return ERR;
-  if (bytes->B)
-    free(bytes->B);
+    return NANO_ERROR;
+  if (bytes->bytes)
+    free(bytes->bytes);
   bytes->len = 0;
-  bytes->B = NULL;
-  return OK;
+  bytes->bytes = NULL;
+  return NANO_OK;
 }
 
 // this shouldn't be used when you already have data on the struct
 NANODEF NanoResult BytesAlloc(Bytes *bytes, size_t size) {
   if (!bytes || size == 0)
-    return ERR;
-  bytes->B = malloc(size);
-  if (!bytes->B) {
-    return ERR;
+    return NANO_ERROR;
+  bytes->bytes = malloc(size);
+  if (!bytes->bytes) {
+    return NANO_ERROR;
   }
   bytes->len = size;
-  return OK;
+  return NANO_OK;
 }
 
-NANODEF NanoResult bytesRealloc(Bytes *bytes,
+NANODEF NanoResult BytesRealloc(Bytes *bytes,
                                 size_t new_size) { // this is safe i think
   if (!bytes)
-    return ERR;
+    return NANO_ERROR;
   if (new_size == 0) {
     BytesFreeContent(bytes);
-    return OK;
+    return NANO_OK;
   }
-  void *n = realloc(bytes->B, new_size);
+  void *n = realloc(bytes->bytes, new_size);
   if (!n) {
-    return ERR;
+    return NANO_ERROR;
   }
-  bytes->B = n;
+  bytes->bytes = n;
   bytes->len = new_size;
-  return OK;
+  return NANO_OK;
 }

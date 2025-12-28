@@ -1,18 +1,17 @@
-#define NANO_DEBUG
 
 #include <nano.h>
 
-NANODEF Node *newNode(void) {
+NANODEF Node *NodeNew(void) {
   Node *np = malloc(sizeof(Node));
   if (!np)
-    dbglog(PANIC, "%s", "malloc error");
+    dbglog(NANOLOG_PANIC, "%s", "malloc error");
   np->back = NULL;
   np->next = NULL;
   np->data = NULL;
   return np;
 }
 
-NANODEF void *freeNode(Node *np) {
+NANODEF void *NodeFree(Node *np) {
   void *p = np->data;
   free(np);
   return p;
@@ -29,23 +28,19 @@ NANODEF LinkedList *LinkedInit(void) {
   return list;
 }
 
-NANODEF Boolean LinkedEmpty(LinkedList *list) {
-  return list->size == 0 ? TRUE : FALSE;
-}
-
 NANODEF NanoResult LinkedPush(LinkedList *list, void *data) {
 
   Node *oldLast = list->last;
-  Node *newlast = newNode();
+  Node *newlast = NodeNew();
   if (!newlast)
-    return ERR;
+    return NANO_ERROR;
   newlast->data = data;
 
-  if (LinkedEmpty(list)) {
+  if (LinkedIsEmpty(list)) {
     list->last = newlast;
     list->first = newlast;
     list->size++;
-    return OK;
+    return NANO_OK;
   }
 
   oldLast->next = newlast;
@@ -54,11 +49,11 @@ NANODEF NanoResult LinkedPush(LinkedList *list, void *data) {
   list->last = newlast;
   list->size++;
 
-  return OK;
+  return NANO_OK;
 }
 
 NANODEF Node *LinkedPop(LinkedList *list) {
-  if (LinkedEmpty(list))
+  if (LinkedIsEmpty(list))
     return NULL;
   Node *ret = list->last;
   Node *back = (Node *)ret->back;
@@ -81,7 +76,7 @@ NANODEF Node *LinkedPop(LinkedList *list) {
 
 NANODEF Node *LinkedGet(LinkedList *list, int pos) {
   if (pos >= list->size) {
-    dbglog(ERROR, "%s", "index overflow");
+    dbglog(NANOLOG_ERROR, "%s", "index overflow");
     return NULL;
   }
   Node *np = (Node *)list->first;
@@ -91,22 +86,7 @@ NANODEF Node *LinkedGet(LinkedList *list, int pos) {
   return np;
 }
 
-NANODEF NanoResult LinkedClear(LinkedList *list, void (*dataFree)(void *)) {
-  Node *cur = (Node *)list->last;
-  while (cur) {
-    Node *next = (Node *)cur->back;
-    void *data = freeNode(cur);
-    if (dataFree)
-      dataFree(data);
-    cur = next;
-  }
-  list->first = NULL;
-  list->last = NULL;
-  list->size = 0;
-  return OK;
-}
-
-NANODEF void *LinkedDelete(LinkedList *list, int pos) {
+NANODEF void *LinkedRemove(LinkedList *list, int pos) {
   if (pos >= list->size)
     return NULL;
 
@@ -134,9 +114,28 @@ NANODEF void *LinkedDelete(LinkedList *list, int pos) {
     np->next->back = np->back;
   }
 
-  void *ret = freeNode(np);
+  void *ret = NodeFree(np);
   list->size--;
   return ret;
+}
+
+NANODEF NanoResult LinkedFlush(LinkedList *list, void (*dataFree)(void *)) {
+  Node *cur = (Node *)list->last;
+  while (cur) {
+    Node *next = (Node *)cur->back;
+    void *data = NodeFree(cur);
+    if (dataFree)
+      dataFree(data);
+    cur = next;
+  }
+  list->first = NULL;
+  list->last = NULL;
+  list->size = 0;
+  return NANO_OK;
+}
+
+NANODEF bool LinkedIsEmpty(LinkedList *list) {
+  return list->size == 0 ? true : false;
 }
 
 NANODEF int LinkedLen(LinkedList *list) { return list->size; }
